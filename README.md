@@ -67,5 +67,7 @@ skipped.
 Actions uses a virtual display and sends Telegram messages only; it cannot
 display the browser on your local desktop or play the local Windows beep. Each
 scheduled run is a separate check, so a passing condition sends another message
-on each passing run. Create the workflow on the repository's default branch to
-enable its schedule.
+on each passing run. When a date has fewer than the required matches, its page
+screenshot is uploaded to the run as the `pcx-monitor-screenshots` artifact for
+7 days. Create the workflow on the repository's default branch to enable its
+schedule.

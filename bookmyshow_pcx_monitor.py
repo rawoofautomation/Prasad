@@ -9,6 +9,7 @@ import sys
 import threading
 import time
 from ctypes import wintypes
+from pathlib import Path
 from urllib import error, parse, request
 
 if sys.platform == "win32":
@@ -64,6 +65,20 @@ def describe_page_prompts(page_text):
     return None
 
 
+def capture_failure_screenshot(driver, date_label):
+    """Save a screenshot for a page that did not meet the match threshold."""
+    filename = date_label.lower().replace(",", "").replace(" ", "_")
+    screenshot_path = Path("artifacts") / f"pcx_{filename}.png"
+    try:
+        screenshot_path.parent.mkdir(parents=True, exist_ok=True)
+        if driver.save_screenshot(str(screenshot_path)):
+            print(f"{date_label}: screenshot saved to {screenshot_path.as_posix()}")
+        else:
+            print(f"{date_label}: Chrome did not save the failure screenshot.")
+    except (OSError, WebDriverException) as error:
+        print(f"{date_label}: could not save failure screenshot ({error}).")
+
+
 def check_page(date_label, url, headless, chrome_binary):
     """Open one date in a fresh Chrome session and read text after DOM readiness."""
     driver = None
@@ -99,6 +114,9 @@ def check_page(date_label, url, headless, chrome_binary):
         )
         count = page_text.count(PCX_PHRASE)
         print(f"{date_label}: PCX Screen count = {count}")
+        if count < MATCH_THRESHOLD:
+            print(f"{date_label}: below the alert threshold; capturing screenshot.")
+            capture_failure_screenshot(driver, date_label)
 
         prompt = describe_page_prompts(page_text)
         if prompt:
@@ -110,6 +128,10 @@ def check_page(date_label, url, headless, chrome_binary):
         return count
     except (WebDriverException, OSError, RuntimeError) as error:
         print(f"{date_label}: check failed; will retry next cycle ({error}).")
+        if driver is not None:
+            capture_failure_screenshot(driver, date_label)
+        else:
+            print(f"{date_label}: Chrome did not start; no screenshot is available.")
         return None
     finally:
         if driver is not None:
