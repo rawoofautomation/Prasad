@@ -33,8 +33,10 @@ jobs:
           chrome-version: stable
           install-chromedriver: true
 
-      - name: Export Chrome path
-        run: echo "CHROME_BINARY=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+      - name: Export Chrome and ChromeDriver paths
+        run: |
+          echo "CHROME_BINARY=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+          echo "CHROMEDRIVER_BINARY=$(command -v chromedriver)" >> "$GITHUB_ENV"
 
       - name: Install dependencies
         run: python -m pip install -r requirements.txt

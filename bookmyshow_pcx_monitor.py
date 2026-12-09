@@ -72,15 +72,19 @@ def check_page(date_label, url, headless, chrome_binary):
         options.page_load_strategy = "eager"
         if chrome_binary:
             options.binary_location = chrome_binary
-        if headless:
-            options.add_argument("--headless=new")
+        if sys.platform != "win32":
             options.add_argument("--no-sandbox")
             options.add_argument("--disable-dev-shm-usage")
+        if headless:
+            options.add_argument("--headless=new")
         else:
             options.add_argument("--start-maximized")
 
         driver = webdriver.Chrome(
-            service=Service(ChromeDriverManager().install()),
+            service=Service(
+                os.environ.get("CHROMEDRIVER_BINARY")
+                or ChromeDriverManager().install()
+            ),
             options=options,
         )
         driver.set_page_load_timeout(PAGE_LOAD_TIMEOUT_SECONDS)
@@ -313,6 +317,9 @@ def main():
                 )
 
             if args.once:
+                if any(count is None for count in counts.values()):
+                    print("One or more pages could not be checked; failing this run.")
+                    return 1
                 return 0
 
             remaining_seconds = REFRESH_INTERVAL_SECONDS - (
