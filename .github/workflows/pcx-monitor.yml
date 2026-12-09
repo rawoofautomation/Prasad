@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check-availability:
     if: ${{ vars.PCX_MONITOR_ENABLED == 'true' }}
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -26,11 +26,25 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Chrome
+        id: setup-chrome
+        uses: browser-actions/setup-chrome@v2
+        with:
+          chrome-version: stable
+          install-chromedriver: true
+
+      - name: Export Chrome path
+        run: echo "CHROME_BINARY=${{ steps.setup-chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+
       - name: Install dependencies
-        run: py -3 -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt
 
       - name: Check both dates and alert on a match
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: py -3 -u bookmyshow_pcx_monitor.py --once --require-telegram
+        run: >-
+          xvfb-run -a python -u bookmyshow_pcx_monitor.py
+          --once
+          --no-desktop-alerts
+          --require-telegram

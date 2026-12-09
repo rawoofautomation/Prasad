@@ -45,16 +45,14 @@ The pipeline creates a project-local `.venv` and installs pinned dependencies
 from `requirements.txt`. `webdriver-manager` downloads a compatible
 ChromeDriver; the agent needs network access to download it.
 
-## Run visibly in GitHub Actions
+## Run in GitHub Actions
 
 The workflow in `.github/workflows/pcx-monitor.yml` checks both dates every
-5 minutes on a self-hosted Windows runner, opening visible Chrome. GitHub-hosted
-runners cannot display Chrome on your desktop. Add a Windows x64 self-hosted
-runner under Settings → Actions → Runners. Install Python 3 and Google Chrome,
-and keep the runner online. To display Chrome, the Windows runner must be
-started in a logged-in desktop session (not as a Windows service). Scheduled
-Actions runs may be delayed, and GitHub does not schedule workflows more often
-than every 5 minutes.
+5 minutes on a GitHub-hosted Ubuntu runner. Chrome runs without headless mode
+inside a virtual X display (`xvfb-run`); its window is not shown on your local
+desktop. To display Chrome on a physical desktop, use the Jenkins setup above
+or a self-hosted Windows runner. Scheduled Actions runs may be delayed, and
+GitHub does not schedule workflows more often than every 5 minutes.
 
 Add these repository **Actions secrets** under Settings → Secrets and variables
 → Actions:
@@ -66,8 +64,8 @@ Also add the repository **Actions variable** `PCX_MONITOR_ENABLED` with value
 `true` to enable scheduled and manual checks. Until enabled, the workflow job is
 skipped.
 
-Actions uses a headless browser and sends Telegram messages only; it cannot
-display the Windows popup or play the local beep. Each scheduled run is a
-separate check, so a passing condition sends another message on each passing
-run. Create the workflow on the repository's default branch to enable its
-schedule.
+Actions uses a virtual display and sends Telegram messages only; it cannot
+display the browser on your local desktop or play the local Windows beep. Each
+scheduled run is a separate check, so a passing condition sends another message
+on each passing run. Create the workflow on the repository's default branch to
+enable its schedule.
