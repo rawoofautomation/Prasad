@@ -24,16 +24,15 @@ from webdriver_manager.chrome import ChromeDriverManager
 
 
 PCX_PHRASE = "PCX Screen"
+MATCH_THRESHOLD = 1
 
 # Jenkins continuously checks at this interval. GitHub Actions uses its
 # scheduled one-shot workflow, which runs no more often than every 5 minutes.
 REFRESH_INTERVAL_SECONDS = 180
 
-# Give BookMyShow's dynamically loaded content time to appear after each load.
-PAGE_LOAD_WAIT_SECONDS = 10
-
 ALARM_DURATION_SECONDS = 30
 TELEGRAM_API_TIMEOUT_SECONDS = 15
+PAGE_LOAD_TIMEOUT_SECONDS = 15
 
 PAGES = (
     (
@@ -65,43 +64,55 @@ def describe_page_prompts(page_text):
     return None
 
 
-def check_page(driver, date_label, window_handle):
-    """Refresh one tab, wait for dynamic content, and count exact phrase matches."""
+def check_page(date_label, url, headless, chrome_binary):
+    """Open one date in a fresh Chrome session and read text after DOM readiness."""
+    driver = None
     try:
-        driver.switch_to.window(window_handle)
-    except WebDriverException as error:
-        print(f"{date_label}: could not switch to its tab; will retry next cycle ({error}).")
-        return None
+        options = Options()
+        options.page_load_strategy = "eager"
+        if chrome_binary:
+            options.binary_location = chrome_binary
+        if headless:
+            options.add_argument("--headless=new")
+            options.add_argument("--no-sandbox")
+            options.add_argument("--disable-dev-shm-usage")
+        else:
+            options.add_argument("--start-maximized")
 
-    try:
-        driver.refresh()
-    except TimeoutException:
-        print(f"{date_label}: refresh timed out; trying to read the page anyway.")
-    except WebDriverException as error:
-        print(f"{date_label}: refresh failed; will retry next cycle ({error}).")
-        return None
+        driver = webdriver.Chrome(
+            service=Service(ChromeDriverManager().install()),
+            options=options,
+        )
+        driver.set_page_load_timeout(PAGE_LOAD_TIMEOUT_SECONDS)
+        print(f"Opening {date_label} in a new Chrome session...")
+        try:
+            driver.get(url)
+        except TimeoutException:
+            print(f"{date_label}: DOM load timed out; reading any available page text.")
 
-    time.sleep(PAGE_LOAD_WAIT_SECONDS)
-
-    try:
         page_text = driver.execute_script(
             "return document.body ? document.body.innerText : '';"
         )
-    except WebDriverException as error:
-        print(f"{date_label}: could not read page text; will retry next cycle ({error}).")
+        count = page_text.count(PCX_PHRASE)
+        print(f"{date_label}: PCX Screen count = {count}")
+
+        prompt = describe_page_prompts(page_text)
+        if prompt:
+            print(
+                f"  Note: a possible {prompt} prompt is visible. "
+                "Monitoring will continue; dismiss it in Chrome if needed."
+            )
+
+        return count
+    except (WebDriverException, OSError, RuntimeError) as error:
+        print(f"{date_label}: check failed; will retry next cycle ({error}).")
         return None
-
-    count = page_text.count(PCX_PHRASE)
-    print(f"{date_label}: PCX Screen count = {count}")
-
-    prompt = describe_page_prompts(page_text)
-    if prompt:
-        print(
-            f"  Note: a possible {prompt} prompt is visible. "
-            "Monitoring will continue; dismiss it in Chrome if needed."
-        )
-
-    return count
+    finally:
+        if driver is not None:
+            try:
+                driver.quit()
+            except WebDriverException as error:
+                print(f"{date_label}: Chrome session could not be closed cleanly ({error}).")
 
 
 def play_alarm():
@@ -177,87 +188,56 @@ def send_telegram_alert(message):
         return False
 
 
-def bring_chrome_to_front(driver, window_handle):
-    """Best-effort attempt to foreground and maximize the matching Chrome window."""
-    try:
-        driver.switch_to.window(window_handle)
-        driver.maximize_window()
-    except WebDriverException as error:
-        print(f"Could not focus the matching Chrome tab: {error}")
-        return
-
-    if sys.platform != "win32":
-        return
-
-    user32 = ctypes.windll.user32
-    user32.IsWindowVisible.argtypes = [wintypes.HWND]
-    user32.IsWindowVisible.restype = wintypes.BOOL
-    user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
-    user32.GetWindowTextLengthW.restype = ctypes.c_int
-    user32.GetWindowTextW.argtypes = [
-        wintypes.HWND,
-        wintypes.LPWSTR,
-        ctypes.c_int,
-    ]
-    user32.GetWindowTextW.restype = ctypes.c_int
-    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-    user32.ShowWindow.restype = wintypes.BOOL
-    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-    user32.SetForegroundWindow.restype = wintypes.BOOL
-    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-    user32.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
-    user32.EnumWindows.restype = wintypes.BOOL
-    foregrounded = [False]
-
-    def enum_window_callback(hwnd, _lparam):
-        if not user32.IsWindowVisible(hwnd):
-            return True
-
-        title_length = user32.GetWindowTextLengthW(hwnd)
-        if title_length == 0:
-            return True
-
-        title = ctypes.create_unicode_buffer(title_length + 1)
-        user32.GetWindowTextW(hwnd, title, title_length + 1)
-        if "chrome" not in title.value.lower():
-            return True
-
-        user32.ShowWindow(hwnd, 9)
-        foregrounded[0] = bool(user32.SetForegroundWindow(hwnd))
-        return not foregrounded[0]
-
-    callback = callback_type(enum_window_callback)
-    user32.EnumWindows(callback, 0)
-    if not foregrounded[0]:
-        print("Chrome is still open, but Windows did not allow it to be brought to the foreground.")
+def send_telegram_alerts(messages):
+    """Send each matching date as a separate Telegram message."""
+    for message in messages:
+        send_telegram_alert(message)
 
 
 def start_alert(
-    driver,
     date_labels,
-    page_handles,
     desktop_alerts=True,
     wait_for_telegram=False,
 ):
     """Start the alarm and popup once for the newly matching date or dates."""
+    urls_by_date = dict(PAGES)
     date_list = "\n".join(f"- {date_label}" for date_label in date_labels)
-    message = (
-        f'The exact text "{PCX_PHRASE}" appeared 2 or more times on:\n\n'
+    desktop_message = (
+        f'The exact text "{PCX_PHRASE}" appeared {MATCH_THRESHOLD} or more times on:\n\n'
         f"{date_list}\n\n"
-        "The matching Chrome page will remain open."
+        "Both Chrome sessions have been closed."
     )
+    telegram_messages = [
+        (
+            f'The exact text "{PCX_PHRASE}" was detected on {date_label} '
+            f"({MATCH_THRESHOLD} or more occurrences).\n\n"
+            f"Booking URL:\n{urls_by_date[date_label]}"
+        )
+        for date_label in date_labels
+    ]
 
     print(f"ALERT: {PCX_PHRASE} threshold reached for: {', '.join(date_labels)}")
     if desktop_alerts:
-        bring_chrome_to_front(driver, page_handles[date_labels[0]])
         threading.Thread(target=play_alarm, daemon=True).start()
-        threading.Thread(target=show_alert_popup, args=(message,), daemon=True).start()
+        threading.Thread(
+            target=show_alert_popup,
+            args=(desktop_message,),
+            daemon=True,
+        ).start()
 
     if wait_for_telegram:
-        if not send_telegram_alert(message):
+        telegram_failed = False
+        for message in telegram_messages:
+            if not send_telegram_alert(message):
+                telegram_failed = True
+        if telegram_failed:
             raise RuntimeError("Telegram notification failed.")
     else:
-        threading.Thread(target=send_telegram_alert, args=(message,), daemon=True).start()
+        threading.Thread(
+            target=send_telegram_alerts,
+            args=(telegram_messages,),
+            daemon=True,
+        ).start()
 
 
 def main():
@@ -267,7 +247,7 @@ def main():
     parser.add_argument(
         "--no-desktop-alerts",
         action="store_true",
-        help="disable Windows beep, popup, and foregrounding",
+        help="disable Windows beep and popup",
     )
     parser.add_argument(
         "--require-telegram",
@@ -286,42 +266,10 @@ def main():
         )
         return 2
 
-    driver = None
     try:
-        options = Options()
         chrome_binary = os.environ.get("CHROME_BINARY")
-        if chrome_binary:
-            options.binary_location = chrome_binary
-        if args.headless:
-            options.add_argument("--headless=new")
-            options.add_argument("--no-sandbox")
-            options.add_argument("--disable-dev-shm-usage")
-        else:
-            options.add_argument("--start-maximized")
-
         chrome_mode = "headless" if args.headless else "visible"
-        print(f"Starting {chrome_mode} Google Chrome...")
-        driver = webdriver.Chrome(
-            service=Service(ChromeDriverManager().install()),
-            options=options,
-        )
-        driver.set_page_load_timeout(45)
-
-        page_handles = {}
-        for page_index, (date_label, url) in enumerate(PAGES):
-            if page_index > 0:
-                driver.switch_to.new_window("tab")
-
-            page_handles[date_label] = driver.current_window_handle
-            print(f"Opening {date_label}...")
-            try:
-                driver.get(url)
-            except TimeoutException:
-                print(f"{date_label}: initial page load timed out; monitoring will continue.")
-            except WebDriverException as error:
-                print(f"{date_label}: could not finish opening the page ({error}).")
-
-            time.sleep(PAGE_LOAD_WAIT_SECONDS)
+        print(f"Starting {chrome_mode} Chrome sessions with eager page loading...")
 
         alerted_dates = set()
         if not os.environ.get("TELEGRAM_BOT_TOKEN") or not os.environ.get("TELEGRAM_CHAT_ID"):
@@ -341,26 +289,25 @@ def main():
             cycle_started = time.monotonic()
             counts = {}
 
-            for date_label, _url in PAGES:
+            for date_label, url in PAGES:
                 counts[date_label] = check_page(
-                    driver,
                     date_label,
-                    page_handles[date_label],
+                    url,
+                    headless=args.headless,
+                    chrome_binary=chrome_binary,
                 )
 
             newly_alerted_dates = [
                 date_label
                 for date_label, count in counts.items()
                 if count is not None
-                and count >= 2
+                and count >= MATCH_THRESHOLD
                 and date_label not in alerted_dates
             ]
             if newly_alerted_dates:
                 alerted_dates.update(newly_alerted_dates)
                 start_alert(
-                    driver,
                     newly_alerted_dates,
-                    page_handles,
                     desktop_alerts=not args.no_desktop_alerts,
                     wait_for_telegram=args.once,
                 )
@@ -380,12 +327,6 @@ def main():
     except (WebDriverException, OSError, RuntimeError) as error:
         print(f"Could not start or continue monitoring: {error}")
         return 1
-    finally:
-        if driver is not None:
-            try:
-                driver.quit()
-            except WebDriverException as error:
-                print(f"Chrome could not be closed cleanly: {error}")
 
 
 if __name__ == "__main__":
