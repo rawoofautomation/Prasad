@@ -45,10 +45,14 @@ The pipeline creates a project-local `.venv` and installs pinned dependencies
 from `requirements.txt`. `webdriver-manager` downloads a compatible
 ChromeDriver; the agent needs network access to download it.
 
-## Run in GitHub Actions
+## Run visibly in GitHub Actions
 
 The workflow in `.github/workflows/pcx-monitor.yml` checks both dates every
-5 minutes and can also be started manually from the Actions tab. Scheduled
+5 minutes on a self-hosted Windows runner, opening visible Chrome. GitHub-hosted
+runners cannot display Chrome on your desktop. Add a Windows x64 self-hosted
+runner under Settings → Actions → Runners. Install Python 3 and Google Chrome,
+and keep the runner online. To display Chrome, the Windows runner must be
+started in a logged-in desktop session (not as a Windows service). Scheduled
 Actions runs may be delayed, and GitHub does not schedule workflows more often
 than every 5 minutes.
 
