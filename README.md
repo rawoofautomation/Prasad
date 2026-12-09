@@ -1,9 +1,10 @@
 # BookMyShow PCX monitor
 
 This Python script opens both BookMyShow booking pages in visible Chrome tabs,
-counts exact occurrences of `PCX Screen`, and sends one Telegram alert per date
-when the count reaches 2. The check repeats every 60 seconds by default; change
-`REFRESH_INTERVAL_SECONDS` in `bookmyshow_pcx_monitor.py` to adjust it.
+counts exact occurrences of `PCX Screen`, and sends a Telegram message when the
+count reaches 2. Jenkins checks continuously every 180 seconds and alerts once
+per date per process; change `REFRESH_INTERVAL_SECONDS` in
+`bookmyshow_pcx_monitor.py` to adjust it.
 
 ## Run locally on Windows
 
@@ -33,9 +34,33 @@ In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 - `bms-telegram-chat-id`
 
 Create a Pipeline job from this repository and run it. The monitor is
-intentionally continuous, so its build remains active until stopped. Aborting
-the Jenkins build stops the monitor.
+intentionally continuous, so its build remains active until stopped. The
+monitor itself checks every 3 minutes; do not schedule another Jenkins build
+every 3 minutes. Aborting the Jenkins build stops the monitor.
 
 The pipeline creates a project-local `.venv` and installs pinned dependencies
 from `requirements.txt`. `webdriver-manager` downloads a compatible
 ChromeDriver; the agent needs network access to download it.
+
+## Run in GitHub Actions
+
+The workflow in `.github/workflows/pcx-monitor.yml` checks both dates every
+5 minutes and can also be started manually from the Actions tab. Scheduled
+Actions runs may be delayed, and GitHub does not schedule workflows more often
+than every 5 minutes.
+
+Add these repository **Actions secrets** under Settings → Secrets and variables
+→ Actions:
+
+- `TELEGRAM_BOT_TOKEN`
+- `TELEGRAM_CHAT_ID`
+
+Also add the repository **Actions variable** `PCX_MONITOR_ENABLED` with value
+`true` to enable scheduled and manual checks. Until enabled, the workflow job is
+skipped.
+
+Actions uses a headless browser and sends Telegram messages only; it cannot
+display the Windows popup or play the local beep. Each scheduled run is a
+separate check, so a passing condition sends another message on each passing
+run. Create the workflow on the repository's default branch to enable its
+schedule.
