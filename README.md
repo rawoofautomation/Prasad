@@ -27,9 +27,11 @@ Keep the bot token out of source control. Create a Telegram bot with
 The included `Jenkinsfile` runs on Jenkins' built-in node and uses headless
 Chrome, so no browser window or Windows popup appears. Jenkins itself must have
 Python 3 and Google Chrome installed and accessible to the Windows account
-running the Jenkins service. Telegram is used for alerts. Because your Jenkins
-controller is at `localhost:8080`, this still runs on your laptop; the laptop
-must remain awake and connected.
+running the Jenkins service. Add the Python install directory to the Windows
+**system** `PATH`, then restart the Jenkins service so `python` is available to
+builds. Telegram is used for alerts. Because your Jenkins controller is at
+`localhost:8080`, this still runs on your laptop; the laptop must remain awake
+and connected.
 
 In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 

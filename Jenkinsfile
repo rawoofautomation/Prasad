@@ -15,8 +15,8 @@ pipeline {
     stages {
         stage('Prepare Python environment') {
             steps {
-                bat 'py -3 --version'
-                bat 'if not exist ".venv\\Scripts\\python.exe" py -3 -m venv .venv'
+                bat 'python --version'
+                bat 'if not exist ".venv\\Scripts\\python.exe" python -m venv .venv'
                 bat '".venv\\Scripts\\python.exe" -m pip install -r requirements.txt'
             }
         }
