@@ -29,7 +29,7 @@ MATCH_THRESHOLD = 1
 
 # Jenkins continuously checks at this interval. GitHub Actions uses its
 # scheduled one-shot workflow, which runs no more often than every 5 minutes.
-REFRESH_INTERVAL_SECONDS = 180
+REFRESH_INTERVAL_SECONDS = 60
 
 ALARM_DURATION_SECONDS = 30
 TELEGRAM_API_TIMEOUT_SECONDS = 15

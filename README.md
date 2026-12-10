@@ -6,7 +6,7 @@ all page resources), and closes that session before checking the next date. It
 counts exact occurrences of `PCX Screen` and, after checking both dates, sends
 one Telegram message per matching date with that date's booking URL if its
 count is at least 1. During continuous Jenkins monitoring, each matching date
-is alerted on every check cycle, every 180 seconds; change
+is alerted on every check cycle, every 60 seconds; change
 `REFRESH_INTERVAL_SECONDS` in `bookmyshow_pcx_monitor.py` to adjust it.
 
 ## Run locally on Windows
@@ -39,8 +39,8 @@ In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 
 Create a Pipeline job from this repository and run it. The monitor is
 intentionally continuous, so its build remains active until stopped. The
-monitor itself checks every 3 minutes; do not schedule another Jenkins build
-every 3 minutes. Aborting the Jenkins build stops the monitor.
+monitor itself checks every minute; do not schedule another Jenkins build
+every minute. Aborting the Jenkins build stops the monitor.
 
 The pipeline creates a project-local `.venv` and installs pinned dependencies
 from `requirements.txt`. `webdriver-manager` downloads a compatible
