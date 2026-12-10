@@ -339,8 +339,21 @@ def main():
                 )
 
             if args.once:
-                if any(count is None for count in counts.values()):
-                    print("One or more pages could not be checked; failing this run.")
+                failed_dates = [
+                    (date_label, count)
+                    for date_label, count in counts.items()
+                    if count is None or count < MATCH_THRESHOLD
+                ]
+                if failed_dates:
+                    for date_label, count in failed_dates:
+                        if count is None:
+                            print(f"Assertion failed: {date_label} could not be checked.")
+                        else:
+                            print(
+                                f"Assertion failed: {date_label} had {count} "
+                                f'"{PCX_PHRASE}" matches; expected at least '
+                                f"{MATCH_THRESHOLD}."
+                            )
                     return 1
                 return 0
 
