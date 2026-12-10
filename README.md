@@ -25,11 +25,12 @@ Keep the bot token out of source control. Create a Telegram bot with
 ## Run in Jenkins
 
 The included `Jenkinsfile` keeps the Jenkins controller on the laptop and runs
-the job on a Windows VM agent labeled `windows-vm`. Configure that agent to run
-in a logged-in desktop session so Chrome is visible on the VM, with Python 3
-and Google Chrome accessible there. The monitor waits 10 seconds after opening
-each page before reading its visible text. The laptop must stay awake for
-Jenkins to schedule builds, and the VM agent must be online to run them.
+the job on an Ubuntu Desktop VM agent labeled `linux-vm`. Configure that agent
+to run in a logged-in desktop session so Chrome is visible inside the VM, with
+Java, Python 3, `python3-venv`, and Google Chrome installed. The monitor waits
+10 seconds after opening each page before reading its visible text. The laptop
+must stay awake for Jenkins to schedule builds, and the VM agent must be online
+to run them.
 
 In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 
@@ -43,7 +44,8 @@ in Jenkins' queue because concurrent builds are disabled.
 
 The pipeline creates a project-local `.venv` and installs pinned dependencies
 from `requirements.txt`. `webdriver-manager` downloads a compatible
-ChromeDriver; the VM agent needs network access to download it.
+ChromeDriver; the VM agent needs network access to download it. Selenium Grid
+is not required for this single-browser monitor.
 
 ## Run in GitHub Actions
 

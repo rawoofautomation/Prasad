@@ -1,6 +1,6 @@
 pipeline {
     agent {
-        label 'windows-vm'
+        label 'linux-vm'
     }
 
     options {
@@ -15,9 +15,9 @@ pipeline {
     stages {
         stage('Prepare Python environment') {
             steps {
-                bat 'python --version'
-                bat 'if not exist ".venv\\Scripts\\python.exe" python -m venv .venv'
-                bat '".venv\\Scripts\\python.exe" -m pip install -r requirements.txt'
+                sh 'python3 --version'
+                sh 'if [ ! -x ".venv/bin/python" ]; then python3 -m venv .venv; fi'
+                sh '".venv/bin/python" -m pip install -r requirements.txt'
             }
         }
 
@@ -27,7 +27,7 @@ pipeline {
                     string(credentialsId: 'bms-telegram-bot-token', variable: 'TELEGRAM_BOT_TOKEN'),
                     string(credentialsId: 'bms-telegram-chat-id', variable: 'TELEGRAM_CHAT_ID')
                 ]) {
-                    bat '".venv\\Scripts\\python.exe" -u bookmyshow_pcx_monitor.py --once --require-telegram --no-desktop-alerts'
+                    sh '".venv/bin/python" -u bookmyshow_pcx_monitor.py --once --require-telegram --no-desktop-alerts'
                 }
             }
         }
