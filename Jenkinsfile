@@ -8,6 +8,10 @@ pipeline {
         disableConcurrentBuilds()
     }
 
+    triggers {
+        cron('H/1 * * * *')
+    }
+
     stages {
         stage('Prepare Python environment') {
             steps {
@@ -23,7 +27,7 @@ pipeline {
                     string(credentialsId: 'bms-telegram-bot-token', variable: 'TELEGRAM_BOT_TOKEN'),
                     string(credentialsId: 'bms-telegram-chat-id', variable: 'TELEGRAM_CHAT_ID')
                 ]) {
-                    bat '".venv\\Scripts\\python.exe" -u bookmyshow_pcx_monitor.py --require-telegram --no-desktop-alerts'
+                    bat '".venv\\Scripts\\python.exe" -u bookmyshow_pcx_monitor.py --once --require-telegram --no-desktop-alerts'
                 }
             }
         }

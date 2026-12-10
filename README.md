@@ -4,9 +4,9 @@ This Python script opens the Dune: Part Three Hyderabad booking page for
 December 16, 2026 in a fresh Chrome session, reads visible text as soon as the
 DOM is interactive, and closes the session after checking. It counts exact
 occurrences of `PCX Screen` and sends a Telegram message with the booking URL
-only when the count is at least 3. During continuous Jenkins monitoring, a
-matching result is alerted on every check cycle, every 60 seconds; change
-`REFRESH_INTERVAL_SECONDS` in `bookmyshow_pcx_monitor.py` to adjust it.
+only when the count is at least 3. Jenkins schedules an independent one-shot
+check each minute; a matching result sends a Telegram message on every matching
+build.
 
 ## Run locally on Windows
 
@@ -36,10 +36,10 @@ In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 - `bms-telegram-bot-token`
 - `bms-telegram-chat-id`
 
-Create a Pipeline job from this repository and run it. The monitor is
-intentionally continuous, so its build remains active until stopped. The
-monitor itself checks every minute; do not schedule another Jenkins build
-every minute. Aborting the Jenkins build stops the monitor.
+Create a Pipeline job from this repository and run it once to load the
+Jenkinsfile and activate its one-minute schedule. Each build checks the page
+once and exits. If a check takes longer than one minute, the next build waits
+in Jenkins' queue because concurrent builds are disabled.
 
 The pipeline creates a project-local `.venv` and installs pinned dependencies
 from `requirements.txt`. `webdriver-manager` downloads a compatible
