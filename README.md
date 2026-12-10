@@ -4,7 +4,7 @@ This Python script opens the Dune: Part Three Hyderabad booking page for
 December 16, 2026 in a fresh Chrome session, reads visible text as soon as the
 DOM is interactive, and closes the session after checking. It counts exact
 occurrences of `PCX Screen` and sends a Telegram message with the booking URL
-only when the count is at least 3. Jenkins schedules an independent one-shot
+only when the count is at least 2. Jenkins schedules an independent one-shot
 check each minute; a matching result sends a Telegram message on every matching
 build.
 

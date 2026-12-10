@@ -25,7 +25,7 @@ from webdriver_manager.chrome import ChromeDriverManager
 
 
 PCX_PHRASE = "PCX Screen"
-MATCH_THRESHOLD = 3
+MATCH_THRESHOLD = 2
 
 # Jenkins continuously checks at this interval. GitHub Actions uses its
 # scheduled one-shot workflow, which runs no more often than every 5 minutes.
