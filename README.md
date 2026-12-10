@@ -25,10 +25,11 @@ Keep the bot token out of source control. Create a Telegram bot with
 ## Run in Jenkins
 
 The included `Jenkinsfile` keeps the Jenkins controller on the laptop and runs
-the job on an Ubuntu Desktop VM agent labeled `linux-vm`. Configure that agent
-to run in a logged-in desktop session so Chrome is visible inside the VM, with
-Java, Python 3, `python3-venv`, and Google Chrome installed. The monitor waits
-10 seconds after opening each page before reading its visible text. The laptop
+the job on an Ubuntu VM agent labeled `linux-vm`. The pipeline runs Chrome
+inside an Xvfb virtual display, so no interactive desktop session is needed and
+no browser window appears on the laptop. Install Java, Python 3,
+`python3-venv`, Google Chrome, and `xvfb` on the VM. The monitor waits 10
+seconds after opening each page before reading its visible text. The laptop
 must stay awake for Jenkins to schedule builds, and the VM agent must be online
 to run them.
 

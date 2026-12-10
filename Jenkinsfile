@@ -27,7 +27,7 @@ pipeline {
                     string(credentialsId: 'bms-telegram-bot-token', variable: 'TELEGRAM_BOT_TOKEN'),
                     string(credentialsId: 'bms-telegram-chat-id', variable: 'TELEGRAM_CHAT_ID')
                 ]) {
-                    sh '".venv/bin/python" -u bookmyshow_pcx_monitor.py --once --require-telegram --no-desktop-alerts'
+                    sh 'xvfb-run -a ".venv/bin/python" -u bookmyshow_pcx_monitor.py --once --require-telegram --no-desktop-alerts'
                 }
             }
         }
