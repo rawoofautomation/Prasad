@@ -25,7 +25,7 @@ from webdriver_manager.chrome import ChromeDriverManager
 
 
 PCX_PHRASE = "PCX Screen"
-MATCH_THRESHOLD = 1
+MATCH_THRESHOLD = 3
 
 # Jenkins continuously checks at this interval. GitHub Actions uses its
 # scheduled one-shot workflow, which runs no more often than every 5 minutes.
@@ -37,16 +37,9 @@ PAGE_LOAD_TIMEOUT_SECONDS = 15
 
 PAGES = (
     (
-        "Saturday, December 19, 2026",
-        "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday/"
-        "buytickets/ET00526287/20261219?etCodes=*&language=english"
-        "&refEventCode=ET00526287",
-    ),
-    (
-        "Sunday, December 20, 2026",
-        "https://in.bookmyshow.com/movies/hyderabad/avengers-doomsday/"
-        "buytickets/ET00526287/20261220?etCodes=*&language=english"
-        "&refEventCode=ET00526287",
+        "Prasads Multiplex Hyderabad - December 16, 2026",
+        "https://in.bookmyshow.com/cinemas/hyderabad/prasads-multiplex-hyderabad/"
+        "buytickets/PRHN/20261216",
     ),
 )
 

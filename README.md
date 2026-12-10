@@ -1,12 +1,11 @@
 # BookMyShow PCX monitor
 
-This Python script opens each BookMyShow booking page in its own Chrome session,
-reads the visible text as soon as the DOM is interactive (without waiting for
-all page resources), and closes that session before checking the next date. It
-counts exact occurrences of `PCX Screen` and, after checking both dates, sends
-one Telegram message per matching date with that date's booking URL if its
-count is at least 1. During continuous Jenkins monitoring, each matching date
-is alerted on every check cycle, every 60 seconds; change
+This Python script opens the Prasads Multiplex Hyderabad booking page for
+December 16, 2026 in a fresh Chrome session, reads visible text as soon as the
+DOM is interactive, and closes the session after checking. It counts exact
+occurrences of `PCX Screen` and sends a Telegram message with the booking URL
+only when the count is at least 3. During continuous Jenkins monitoring, a
+matching result is alerted on every check cycle, every 60 seconds; change
 `REFRESH_INTERVAL_SECONDS` in `bookmyshow_pcx_monitor.py` to adjust it.
 
 ## Run locally on Windows
@@ -48,7 +47,7 @@ ChromeDriver; the agent needs network access to download it.
 
 ## Run in GitHub Actions
 
-The workflow in `.github/workflows/pcx-monitor.yml` checks both dates every
+The workflow in `.github/workflows/pcx-monitor.yml` checks the page every
 5 minutes on a GitHub-hosted Ubuntu runner. Chrome runs without headless mode
 inside a virtual X display (`xvfb-run`); its window is not shown on your local
 desktop. To display Chrome on a physical desktop, use the Jenkins setup above
@@ -68,7 +67,7 @@ skipped.
 Actions uses a virtual display and sends Telegram messages only; it cannot
 display the browser on your local desktop or play the local Windows beep. Each
 scheduled run is a separate check, so a passing condition sends another message
-on each passing run. When a date has fewer than the required matches, its page
+on each passing run. When the page has fewer than the required matches, its
 screenshot is uploaded to the run as the `pcx-monitor-screenshots` artifact for
 7 days. Create the workflow on the repository's default branch to enable its
 schedule.
