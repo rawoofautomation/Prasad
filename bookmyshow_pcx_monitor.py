@@ -37,9 +37,10 @@ PAGE_LOAD_TIMEOUT_SECONDS = 15
 
 PAGES = (
     (
-        "Prasads Multiplex Hyderabad - December 16, 2026",
-        "https://in.bookmyshow.com/cinemas/hyderabad/prasads-multiplex-hyderabad/"
-        "buytickets/PRHN/20261216",
+        "Dune: Part Three - Hyderabad - December 16, 2026",
+        "https://in.bookmyshow.com/movies/hyderabad/dune-part-three/"
+        "buytickets/ET00526392/20261216?etCodes=*&language=english"
+        "&refEventCode=ET00526392",
     ),
 )
 

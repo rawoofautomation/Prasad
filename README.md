@@ -1,6 +1,6 @@
 # BookMyShow PCX monitor
 
-This Python script opens the Prasads Multiplex Hyderabad booking page for
+This Python script opens the Dune: Part Three Hyderabad booking page for
 December 16, 2026 in a fresh Chrome session, reads visible text as soon as the
 DOM is interactive, and closes the session after checking. It counts exact
 occurrences of `PCX Screen` and sends a Telegram message with the booking URL
