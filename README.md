@@ -24,14 +24,14 @@ Keep the bot token out of source control. Create a Telegram bot with
 
 ## Run in Jenkins
 
-The included `Jenkinsfile` runs on Jenkins' built-in node and uses headless
-Chrome, so no browser window or Windows popup appears. Jenkins itself must have
-Python 3 and Google Chrome installed and accessible to the Windows account
-running the Jenkins service. Add the Python install directory to the Windows
-**system** `PATH`, then restart the Jenkins service so `python` is available to
-builds. Telegram is used for alerts. Because your Jenkins controller is at
-`localhost:8080`, this still runs on your laptop; the laptop must remain awake
-and connected.
+The included `Jenkinsfile` uses the Windows agent labeled
+`windows-interactive` and launches visible Chrome. That agent must be connected
+from a logged-in desktop session, with Python 3 and Google Chrome accessible
+there. The monitor waits 10 seconds after opening each page before reading its
+visible text. The Jenkins built-in service node is not used because it cannot
+display Chrome on your desktop. Telegram is used for alerts. Because your
+Jenkins controller is at `localhost:8080`, the laptop and interactive agent
+must remain awake and connected.
 
 In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 
@@ -41,12 +41,11 @@ In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 Create a Pipeline job from this repository and run it once to load the
 Jenkinsfile and activate its one-minute schedule. Each build checks the page
 once and exits. If a check takes longer than one minute, the next build waits
-in Jenkins' queue because concurrent builds are disabled. The `pcx-windows-agent`
-node is not used by this pipeline.
+in Jenkins' queue because concurrent builds are disabled.
 
 The pipeline creates a project-local `.venv` and installs pinned dependencies
 from `requirements.txt`. `webdriver-manager` downloads a compatible
-ChromeDriver; the built-in node needs network access to download it.
+ChromeDriver; the Windows agent needs network access to download it.
 
 ## Run in GitHub Actions
 

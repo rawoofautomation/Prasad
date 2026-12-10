@@ -34,6 +34,7 @@ REFRESH_INTERVAL_SECONDS = 60
 ALARM_DURATION_SECONDS = 30
 TELEGRAM_API_TIMEOUT_SECONDS = 15
 PAGE_LOAD_TIMEOUT_SECONDS = 15
+PAGE_CONTENT_WAIT_SECONDS = 10
 
 PAGES = (
     (
@@ -61,7 +62,7 @@ def describe_page_prompts(page_text):
 
 def capture_failure_screenshot(driver, date_label):
     """Save a screenshot for a page that did not meet the match threshold."""
-    filename = date_label.lower().replace(",", "").replace(" ", "_")
+    filename = date_label.lower().replace(":", "").replace(",", "").replace(" ", "_")
     screenshot_path = Path("artifacts") / f"pcx_{filename}.png"
     try:
         screenshot_path.parent.mkdir(parents=True, exist_ok=True)
@@ -103,6 +104,11 @@ def check_page(date_label, url, headless, chrome_binary):
         except TimeoutException:
             print(f"{date_label}: DOM load timed out; reading any available page text.")
 
+        print(
+            f"{date_label}: waiting {PAGE_CONTENT_WAIT_SECONDS} seconds "
+            "for dynamic page content..."
+        )
+        time.sleep(PAGE_CONTENT_WAIT_SECONDS)
         page_text = driver.execute_script(
             "return document.body ? document.body.innerText : '';"
         )
