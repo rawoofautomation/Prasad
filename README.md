@@ -27,9 +27,10 @@ Keep the bot token out of source control. Create a Telegram bot with
 
 Use the included `Jenkinsfile` with a Windows agent labeled
 `windows-interactive`. That agent must have Python 3 and Google Chrome installed,
-and the Jenkins agent process must run in a logged-in desktop session so visible
-Chrome, the Windows popup, and `winsound` can work. A Windows service running in
-Session 0 generally cannot display those desktop alerts.
+and the Jenkins agent process must run in a logged-in desktop session so Chrome
+is visible. The Jenkins pipeline disables the Windows popup and beep; Telegram
+is used for alerts. A Windows service running in Session 0 generally cannot
+display Chrome on the desktop.
 
 In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 
