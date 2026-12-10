@@ -24,12 +24,12 @@ Keep the bot token out of source control. Create a Telegram bot with
 
 ## Run in Jenkins
 
-Use the included `Jenkinsfile` with a Windows agent labeled
-`windows-interactive`. That agent must have Python 3 and Google Chrome installed,
-and the Jenkins agent process must run in a logged-in desktop session so Chrome
-is visible. The Jenkins pipeline disables the Windows popup and beep; Telegram
-is used for alerts. A Windows service running in Session 0 generally cannot
-display Chrome on the desktop.
+The included `Jenkinsfile` runs on Jenkins' built-in node and uses headless
+Chrome, so no browser window or Windows popup appears. Jenkins itself must have
+Python 3 and Google Chrome installed and accessible to the Windows account
+running the Jenkins service. Telegram is used for alerts. Because your Jenkins
+controller is at `localhost:8080`, this still runs on your laptop; the laptop
+must remain awake and connected.
 
 In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 
@@ -39,11 +39,12 @@ In Jenkins Credentials, add two **Secret text** credentials with these IDs:
 Create a Pipeline job from this repository and run it once to load the
 Jenkinsfile and activate its one-minute schedule. Each build checks the page
 once and exits. If a check takes longer than one minute, the next build waits
-in Jenkins' queue because concurrent builds are disabled.
+in Jenkins' queue because concurrent builds are disabled. The `pcx-windows-agent`
+node is not used by this pipeline.
 
 The pipeline creates a project-local `.venv` and installs pinned dependencies
 from `requirements.txt`. `webdriver-manager` downloads a compatible
-ChromeDriver; the agent needs network access to download it.
+ChromeDriver; the built-in node needs network access to download it.
 
 ## Run in GitHub Actions
 
