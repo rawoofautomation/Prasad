@@ -297,7 +297,6 @@ def main():
         chrome_mode = "headless" if args.headless else "visible"
         print(f"Starting {chrome_mode} Chrome sessions with eager page loading...")
 
-        alerted_dates = set()
         if not os.environ.get("TELEGRAM_BOT_TOKEN") or not os.environ.get("TELEGRAM_CHAT_ID"):
             print(
                 "Telegram alerts are not configured. Set TELEGRAM_BOT_TOKEN and "
@@ -323,17 +322,15 @@ def main():
                     chrome_binary=chrome_binary,
                 )
 
-            newly_alerted_dates = [
+            matching_dates = [
                 date_label
                 for date_label, count in counts.items()
                 if count is not None
                 and count >= MATCH_THRESHOLD
-                and date_label not in alerted_dates
             ]
-            if newly_alerted_dates:
-                alerted_dates.update(newly_alerted_dates)
+            if matching_dates:
                 start_alert(
-                    newly_alerted_dates,
+                    matching_dates,
                     desktop_alerts=not args.no_desktop_alerts,
                     wait_for_telegram=args.once,
                 )

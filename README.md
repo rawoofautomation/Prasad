@@ -5,8 +5,8 @@ reads the visible text as soon as the DOM is interactive (without waiting for
 all page resources), and closes that session before checking the next date. It
 counts exact occurrences of `PCX Screen` and, after checking both dates, sends
 one Telegram message per matching date with that date's booking URL if its
-count is at least 1. Jenkins checks continuously every
-180 seconds and alerts once per date per process; change
+count is at least 1. During continuous Jenkins monitoring, each matching date
+is alerted on every check cycle, every 180 seconds; change
 `REFRESH_INTERVAL_SECONDS` in `bookmyshow_pcx_monitor.py` to adjust it.
 
 ## Run locally on Windows
