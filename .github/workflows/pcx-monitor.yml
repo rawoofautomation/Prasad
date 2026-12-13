@@ -1,22 +1,22 @@
-name: BookMyShow PCX monitor
+name: BookMyShow Dolby Cinema monitor
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
+  push:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: bookmyshow-pcx-monitor
+  group: bookmyshow-dolby-cinema-monitor
   cancel-in-progress: false
 
 jobs:
   check-availability:
-    if: ${{ vars.PCX_MONITOR_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 360
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -41,21 +41,21 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
 
-      - name: Check both dates and alert on a match
+      - name: Monitor all dates until matched
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: >-
-          xvfb-run -a python -u bookmyshow_pcx_monitor.py
-          --once
+          python -u bookmyshow_pcx_monitor.py
+          --headless
           --no-desktop-alerts
           --require-telegram
 
-      - name: Upload mismatch screenshots
+      - name: Upload screenshots from unmatched checks
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pcx-monitor-screenshots
-          path: artifacts/*.png
+          name: booking-monitor-screenshots
+          path: artifacts/booking_*.png
           if-no-files-found: ignore
           retention-days: 7

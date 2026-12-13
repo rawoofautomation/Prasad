@@ -1,6 +1,3 @@
-# Save as: bookmyshow_pcx_monitor.py
-# Install on Windows: py -m pip install selenium webdriver-manager
-
 import argparse
 import ctypes
 import json
@@ -24,11 +21,9 @@ from selenium.webdriver.chrome.service import Service
 from webdriver_manager.chrome import ChromeDriverManager
 
 
-PCX_PHRASE = "PCX Screen"
-MATCH_THRESHOLD = 2
+MATCH_PHRASE = "DOLBY CINEMA"
+MATCH_THRESHOLD = 1
 
-# Jenkins continuously checks at this interval. GitHub Actions uses its
-# scheduled one-shot workflow, which runs no more often than every 5 minutes.
 REFRESH_INTERVAL_SECONDS = 60
 
 ALARM_DURATION_SECONDS = 30
@@ -38,10 +33,29 @@ PAGE_CONTENT_WAIT_SECONDS = 10
 
 PAGES = (
     (
-        "Dune: Part Three - Hyderabad - December 16, 2026",
-        "https://in.bookmyshow.com/movies/hyderabad/dune-part-three/"
-        "buytickets/ET00526392/20261216?etCodes=*&language=english"
-        "&refEventCode=ET00526392",
+        "December 14, 2026",
+        "https://in.bookmyshow.com/cinemas/hyderabad/allu-cinemas-kokapet/"
+        "buytickets/ALUC/20261214",
+    ),
+    (
+        "December 17, 2026",
+        "https://in.bookmyshow.com/cinemas/hyderabad/allu-cinemas-kokapet/"
+        "buytickets/ALUC/20261217",
+    ),
+    (
+        "December 18, 2026",
+        "https://in.bookmyshow.com/cinemas/hyderabad/allu-cinemas-kokapet/"
+        "buytickets/ALUC/20261218",
+    ),
+    (
+        "December 19, 2026",
+        "https://in.bookmyshow.com/cinemas/hyderabad/allu-cinemas-kokapet/"
+        "buytickets/ALUC/20261219",
+    ),
+    (
+        "December 20, 2026",
+        "https://in.bookmyshow.com/cinemas/hyderabad/allu-cinemas-kokapet/"
+        "buytickets/ALUC/20261220",
     ),
 )
 
@@ -63,7 +77,7 @@ def describe_page_prompts(page_text):
 def capture_failure_screenshot(driver, date_label):
     """Save a screenshot for a page that did not meet the match threshold."""
     filename = date_label.lower().replace(":", "").replace(",", "").replace(" ", "_")
-    screenshot_path = Path("artifacts") / f"pcx_{filename}.png"
+    screenshot_path = Path("artifacts") / f"booking_{filename}.png"
     try:
         screenshot_path.parent.mkdir(parents=True, exist_ok=True)
         if driver.save_screenshot(str(screenshot_path)):
@@ -112,8 +126,8 @@ def check_page(date_label, url, headless, chrome_binary):
         page_text = driver.execute_script(
             "return document.body ? document.body.innerText : '';"
         )
-        count = page_text.count(PCX_PHRASE)
-        print(f"{date_label}: PCX Screen count = {count}")
+        count = page_text.casefold().count(MATCH_PHRASE.casefold())
+        print(f"{date_label}: {MATCH_PHRASE} count = {count}")
         if count < MATCH_THRESHOLD:
             print(f"{date_label}: below the alert threshold; capturing screenshot.")
             capture_failure_screenshot(driver, date_label)
@@ -167,7 +181,7 @@ def show_alert_popup(message):
         ]
         user32.MessageBoxW.restype = ctypes.c_int
         flags = 0x00000030 | 0x00040000 | 0x00010000
-        user32.MessageBoxW(None, message, "BookMyShow PCX Screen alert", flags)
+        user32.MessageBoxW(None, message, "BookMyShow cinema alert", flags)
     except (AttributeError, OSError) as error:
         print(f"Could not display the Windows popup: {error}")
 
@@ -214,61 +228,40 @@ def send_telegram_alert(message):
         return False
 
 
-def send_telegram_alerts(messages):
-    """Send each matching date as a separate Telegram message."""
-    for message in messages:
-        send_telegram_alert(message)
-
-
-def start_alert(
-    date_labels,
-    desktop_alerts=True,
-    wait_for_telegram=False,
-):
-    """Start the alarm and popup once for the newly matching date or dates."""
-    urls_by_date = dict(PAGES)
-    date_list = "\n".join(f"- {date_label}" for date_label in date_labels)
-    desktop_message = (
-        f'The exact text "{PCX_PHRASE}" appeared {MATCH_THRESHOLD} or more times on:\n\n'
-        f"{date_list}\n\n"
-        "Both Chrome sessions have been closed."
+def notify_match(date_label, url, desktop_alerts=True):
+    """Notify about a matched date and report whether Telegram accepted it."""
+    message = (
+        f'{MATCH_PHRASE} detected for {date_label} '
+        f"({MATCH_THRESHOLD} or more occurrences).\n\n"
+        f"Booking URL:\n{url}"
     )
-    telegram_messages = [
-        (
-            f'The exact text "{PCX_PHRASE}" was detected on {date_label} '
-            f"({MATCH_THRESHOLD} or more occurrences).\n\n"
-            f"Booking URL:\n{urls_by_date[date_label]}"
-        )
-        for date_label in date_labels
-    ]
+    print(f"ALERT: {MATCH_PHRASE} threshold reached for {date_label}")
+    if not send_telegram_alert(message):
+        return False
 
-    print(f"ALERT: {PCX_PHRASE} threshold reached for: {', '.join(date_labels)}")
     if desktop_alerts:
+        desktop_message = (
+            f'The exact text "{MATCH_PHRASE}" was detected on {date_label}.\n\n'
+            "The Chrome session has been closed."
+        )
         threading.Thread(target=play_alarm, daemon=True).start()
         threading.Thread(
             target=show_alert_popup,
             args=(desktop_message,),
             daemon=True,
         ).start()
-
-    if wait_for_telegram:
-        telegram_failed = False
-        for message in telegram_messages:
-            if not send_telegram_alert(message):
-                telegram_failed = True
-        if telegram_failed:
-            raise RuntimeError("Telegram notification failed.")
-    else:
-        threading.Thread(
-            target=send_telegram_alerts,
-            args=(telegram_messages,),
-            daemon=True,
-        ).start()
+    return True
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Monitor BookMyShow for PCX Screen.")
-    parser.add_argument("--once", action="store_true", help="check both pages once and exit")
+    parser = argparse.ArgumentParser(
+        description="Monitor BookMyShow cinema booking pages."
+    )
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="check every date once and exit",
+    )
     parser.add_argument("--headless", action="store_true", help="run Chrome without a visible window")
     parser.add_argument(
         "--no-desktop-alerts",
@@ -303,18 +296,21 @@ def main():
                 "TELEGRAM_CHAT_ID before running to enable them."
             )
         if args.once:
-            print("Checking both pages once.")
+            print("Checking each date once.")
         else:
             print(
-                f"Monitoring both pages every {REFRESH_INTERVAL_SECONDS} seconds. "
-                "Press Ctrl+C to stop."
+                f"Monitoring {len(PAGES)} dates every {REFRESH_INTERVAL_SECONDS} "
+                "seconds until each is matched and alerted. Press Ctrl+C to stop."
             )
 
+        alerted_dates = set()
         while True:
             cycle_started = time.monotonic()
             counts = {}
 
             for date_label, url in PAGES:
+                if date_label in alerted_dates:
+                    continue
                 counts[date_label] = check_page(
                     date_label,
                     url,
@@ -322,37 +318,43 @@ def main():
                     chrome_binary=chrome_binary,
                 )
 
-            matching_dates = [
-                date_label
-                for date_label, count in counts.items()
-                if count is not None
-                and count >= MATCH_THRESHOLD
-            ]
-            if matching_dates:
-                start_alert(
-                    matching_dates,
-                    desktop_alerts=not args.no_desktop_alerts,
-                    wait_for_telegram=args.once,
-                )
+                count = counts[date_label]
+                if count is not None and count >= MATCH_THRESHOLD:
+                    if notify_match(
+                        date_label,
+                        url,
+                        desktop_alerts=not args.no_desktop_alerts,
+                    ):
+                        alerted_dates.add(date_label)
+                    else:
+                        print(
+                            f"{date_label}: Telegram notification failed; "
+                            "will retry this date next cycle."
+                        )
+
+            if len(alerted_dates) == len(PAGES):
+                print("All dates matched and Telegram alerts were sent.")
+                return 0
 
             if args.once:
-                failed_dates = [
-                    (date_label, count)
-                    for date_label, count in counts.items()
-                    if count is None or count < MATCH_THRESHOLD
-                ]
-                if failed_dates:
-                    for date_label, count in failed_dates:
-                        if count is None:
-                            print(f"Assertion failed: {date_label} could not be checked.")
-                        else:
-                            print(
-                                f"Assertion failed: {date_label} had {count} "
-                                f'"{PCX_PHRASE}" matches; expected at least '
-                                f"{MATCH_THRESHOLD}."
-                            )
-                    return 1
-                return 0
+                for date_label, _ in PAGES:
+                    if date_label in alerted_dates:
+                        continue
+                    count = counts[date_label]
+                    if count is None:
+                        print(f"Assertion failed: {date_label} could not be checked.")
+                    elif count < MATCH_THRESHOLD:
+                        print(
+                            f"Assertion failed: {date_label} had {count} "
+                            f'"{MATCH_PHRASE}" matches; expected at least '
+                            f"{MATCH_THRESHOLD}."
+                        )
+                    else:
+                        print(
+                            f"Assertion failed: Telegram notification for "
+                            f"{date_label} was not sent."
+                        )
+                return 1
 
             remaining_seconds = REFRESH_INTERVAL_SECONDS - (
                 time.monotonic() - cycle_started
