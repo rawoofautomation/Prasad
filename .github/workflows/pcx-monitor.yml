@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: bookmyshow-dolby-cinema-monitor
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   check-availability:

@@ -23,6 +23,10 @@ from webdriver_manager.chrome import ChromeDriverManager
 
 MATCH_PHRASE = "DOLBY CINEMA"
 MATCH_THRESHOLD = 1
+ACCESS_BLOCK_INDICATORS = (
+    "sorry, you have been blocked",
+    "you are unable to access bookmyshow.com",
+)
 
 REFRESH_INTERVAL_SECONDS = 60
 
@@ -126,7 +130,19 @@ def check_page(date_label, url, headless, chrome_binary):
         page_text = driver.execute_script(
             "return document.body ? document.body.innerText : '';"
         )
-        count = page_text.casefold().count(MATCH_PHRASE.casefold())
+        normalized_page_text = page_text.casefold()
+        if any(
+            indicator in normalized_page_text
+            for indicator in ACCESS_BLOCK_INDICATORS
+        ):
+            print(
+                f"{date_label}: BookMyShow access-block page detected; "
+                "the booking page could not be verified."
+            )
+            capture_failure_screenshot(driver, date_label)
+            return None
+
+        count = normalized_page_text.count(MATCH_PHRASE.casefold())
         print(f"{date_label}: {MATCH_PHRASE} count = {count}")
         if count < MATCH_THRESHOLD:
             print(f"{date_label}: below the alert threshold; capturing screenshot.")

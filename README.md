@@ -5,7 +5,9 @@ December 14, 17, 18, 19, and 20, 2026. It opens a fresh Chrome session for each
 date, checks the rendered page text for `DOLBY CINEMA` without regard to case,
 then closes that session. When found, it sends a Telegram message containing
 the date and URL. It retries unmatched dates every minute and exits after all
-five dates have matched and their Telegram messages have been sent.
+five dates have matched and their Telegram messages have been sent. If
+BookMyShow returns an access-block page, the monitor reports that the page could
+not be verified rather than treating it as a genuine zero match.
 
 ## Run locally on Windows
 
