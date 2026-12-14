@@ -2,6 +2,7 @@ import argparse
 import ctypes
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -14,11 +15,11 @@ if sys.platform == "win32":
 else:
     winsound = None
 
-from selenium import webdriver
-from selenium.common.exceptions import TimeoutException, WebDriverException
-from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.chrome.service import Service
-from webdriver_manager.chrome import ChromeDriverManager
+from playwright.sync_api import (
+    Error as PlaywrightError,
+    TimeoutError as PlaywrightTimeoutError,
+    sync_playwright,
+)
 
 
 MATCH_PHRASE = "DOLBY CINEMA"
@@ -78,58 +79,48 @@ def describe_page_prompts(page_text):
     return None
 
 
-def capture_failure_screenshot(driver, date_label):
+def capture_failure_screenshot(page, date_label):
     """Save a screenshot for a page that did not meet the match threshold."""
     filename = date_label.lower().replace(":", "").replace(",", "").replace(" ", "_")
     screenshot_path = Path("artifacts") / f"booking_{filename}.png"
     try:
         screenshot_path.parent.mkdir(parents=True, exist_ok=True)
-        if driver.save_screenshot(str(screenshot_path)):
-            print(f"{date_label}: screenshot saved to {screenshot_path.as_posix()}")
-        else:
-            print(f"{date_label}: Chrome did not save the failure screenshot.")
-    except (OSError, WebDriverException) as error:
+        page.screenshot(path=str(screenshot_path))
+        print(f"{date_label}: screenshot saved to {screenshot_path.as_posix()}")
+    except (OSError, PlaywrightError) as error:
         print(f"{date_label}: could not save failure screenshot ({error}).")
 
 
-def check_page(date_label, url, headless, chrome_binary):
-    """Open one date in a fresh Chrome session and read text after DOM readiness."""
-    driver = None
+def check_page(browser, date_label, url):
+    """Check one date in an isolated browser context."""
+    context = None
+    page = None
     try:
-        options = Options()
-        options.page_load_strategy = "eager"
-        if chrome_binary:
-            options.binary_location = chrome_binary
-        if sys.platform != "win32":
-            options.add_argument("--no-sandbox")
-            options.add_argument("--disable-dev-shm-usage")
-        if headless:
-            options.add_argument("--headless=new")
-        else:
-            options.add_argument("--start-maximized")
-
-        driver = webdriver.Chrome(
-            service=Service(
-                os.environ.get("CHROMEDRIVER_BINARY")
-                or ChromeDriverManager().install()
-            ),
-            options=options,
-        )
-        driver.set_page_load_timeout(PAGE_LOAD_TIMEOUT_SECONDS)
-        print(f"Opening {date_label} in a new Chrome session...")
+        context = browser.new_context()
+        page = context.new_page()
+        page.set_default_navigation_timeout(PAGE_LOAD_TIMEOUT_SECONDS * 1000)
+        matches = page.get_by_text(
+            re.compile(r"^\s*dolby\s+cinema\s*$", re.IGNORECASE)
+        ).filter(visible=True)
+        print(f"Opening {date_label} in a new Chrome context...")
         try:
-            driver.get(url)
-        except TimeoutException:
-            print(f"{date_label}: DOM load timed out; reading any available page text.")
+            page.goto(url, wait_until="domcontentloaded")
+        except PlaywrightTimeoutError:
+            print(f"{date_label}: DOM load timed out; reading available page content.")
 
         print(
-            f"{date_label}: waiting {PAGE_CONTENT_WAIT_SECONDS} seconds "
-            "for dynamic page content..."
+            f"{date_label}: waiting up to {PAGE_CONTENT_WAIT_SECONDS} seconds "
+            "for a match..."
         )
-        time.sleep(PAGE_CONTENT_WAIT_SECONDS)
-        page_text = driver.execute_script(
-            "return document.body ? document.body.innerText : '';"
-        )
+        try:
+            matches.first.wait_for(
+                state="visible",
+                timeout=PAGE_CONTENT_WAIT_SECONDS * 1000,
+            )
+        except PlaywrightTimeoutError:
+            pass
+
+        page_text = page.locator("body").inner_text()
         normalized_page_text = page_text.casefold()
         if any(
             indicator in normalized_page_text
@@ -139,14 +130,17 @@ def check_page(date_label, url, headless, chrome_binary):
                 f"{date_label}: BookMyShow access-block page detected; "
                 "the booking page could not be verified."
             )
-            capture_failure_screenshot(driver, date_label)
+            capture_failure_screenshot(page, date_label)
             return None
 
-        count = normalized_page_text.count(MATCH_PHRASE.casefold())
+        count = matches.count()
         print(f"{date_label}: {MATCH_PHRASE} count = {count}")
+        for index in range(count):
+            print(f"Match {index + 1}: {matches.nth(index).inner_text()}")
+
         if count < MATCH_THRESHOLD:
             print(f"{date_label}: below the alert threshold; capturing screenshot.")
-            capture_failure_screenshot(driver, date_label)
+            capture_failure_screenshot(page, date_label)
 
         prompt = describe_page_prompts(page_text)
         if prompt:
@@ -156,19 +150,25 @@ def check_page(date_label, url, headless, chrome_binary):
             )
 
         return count
-    except (WebDriverException, OSError, RuntimeError) as error:
+    except (PlaywrightError, OSError, RuntimeError) as error:
         print(f"{date_label}: check failed; will retry next cycle ({error}).")
-        if driver is not None:
-            capture_failure_screenshot(driver, date_label)
+        if page is not None:
+            capture_failure_screenshot(page, date_label)
         else:
-            print(f"{date_label}: Chrome did not start; no screenshot is available.")
+            print(
+                f"{date_label}: browser page did not start; "
+                "no screenshot is available."
+            )
         return None
     finally:
-        if driver is not None:
+        if context is not None:
             try:
-                driver.quit()
-            except WebDriverException as error:
-                print(f"{date_label}: Chrome session could not be closed cleanly ({error}).")
+                context.close()
+            except PlaywrightError as error:
+                print(
+                    f"{date_label}: browser context could not be closed cleanly "
+                    f"({error})."
+                )
 
 
 def play_alarm():
@@ -304,7 +304,7 @@ def main():
     try:
         chrome_binary = os.environ.get("CHROME_BINARY")
         chrome_mode = "headless" if args.headless else "visible"
-        print(f"Starting {chrome_mode} Chrome sessions with eager page loading...")
+        print(f"Starting {chrome_mode} Playwright Chrome browser...")
 
         if not os.environ.get("TELEGRAM_BOT_TOKEN") or not os.environ.get("TELEGRAM_CHAT_ID"):
             print(
@@ -319,69 +319,79 @@ def main():
                 "seconds until each is matched and alerted. Press Ctrl+C to stop."
             )
 
-        alerted_dates = set()
-        while True:
-            cycle_started = time.monotonic()
-            counts = {}
+        launch_options = {"headless": args.headless}
+        if chrome_binary:
+            launch_options["executable_path"] = chrome_binary
+        else:
+            launch_options["channel"] = "chrome"
+        if sys.platform != "win32":
+            launch_options["args"] = ["--no-sandbox", "--disable-dev-shm-usage"]
+        if not args.headless:
+            launch_options.setdefault("args", []).append("--start-maximized")
 
-            for date_label, url in PAGES:
-                if date_label in alerted_dates:
-                    continue
-                counts[date_label] = check_page(
-                    date_label,
-                    url,
-                    headless=args.headless,
-                    chrome_binary=chrome_binary,
-                )
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(**launch_options)
+            try:
+                alerted_dates = set()
+                while True:
+                    cycle_started = time.monotonic()
+                    counts = {}
 
-                count = counts[date_label]
-                if count is not None and count >= MATCH_THRESHOLD:
-                    if notify_match(
-                        date_label,
-                        url,
-                        desktop_alerts=not args.no_desktop_alerts,
-                    ):
-                        alerted_dates.add(date_label)
-                    else:
-                        print(
-                            f"{date_label}: Telegram notification failed; "
-                            "will retry this date next cycle."
-                        )
+                    for date_label, url in PAGES:
+                        if date_label in alerted_dates:
+                            continue
+                        counts[date_label] = check_page(browser, date_label, url)
 
-            if len(alerted_dates) == len(PAGES):
-                print("All dates matched and Telegram alerts were sent.")
-                return 0
+                        count = counts[date_label]
+                        if count is not None and count >= MATCH_THRESHOLD:
+                            if notify_match(
+                                date_label,
+                                url,
+                                desktop_alerts=not args.no_desktop_alerts,
+                            ):
+                                alerted_dates.add(date_label)
+                            else:
+                                print(
+                                    f"{date_label}: Telegram notification failed; "
+                                    "will retry this date next cycle."
+                                )
 
-            if args.once:
-                for date_label, _ in PAGES:
-                    if date_label in alerted_dates:
-                        continue
-                    count = counts[date_label]
-                    if count is None:
-                        print(f"Assertion failed: {date_label} could not be checked.")
-                    elif count < MATCH_THRESHOLD:
-                        print(
-                            f"Assertion failed: {date_label} had {count} "
-                            f'"{MATCH_PHRASE}" matches; expected at least '
-                            f"{MATCH_THRESHOLD}."
-                        )
-                    else:
-                        print(
-                            f"Assertion failed: Telegram notification for "
-                            f"{date_label} was not sent."
-                        )
-                return 1
+                    if len(alerted_dates) == len(PAGES):
+                        print("All dates matched and Telegram alerts were sent.")
+                        return 0
 
-            remaining_seconds = REFRESH_INTERVAL_SECONDS - (
-                time.monotonic() - cycle_started
-            )
-            if remaining_seconds > 0:
-                time.sleep(remaining_seconds)
+                    if args.once:
+                        for date_label, _ in PAGES:
+                            if date_label in alerted_dates:
+                                continue
+                            count = counts[date_label]
+                            if count is None:
+                                print(f"Assertion failed: {date_label} could not be checked.")
+                            elif count < MATCH_THRESHOLD:
+                                print(
+                                    f"Assertion failed: {date_label} had {count} "
+                                    f'"{MATCH_PHRASE}" matches; expected at least '
+                                    f"{MATCH_THRESHOLD}."
+                                )
+                            else:
+                                print(
+                                    f"Assertion failed: Telegram notification for "
+                                    f"{date_label} was not sent."
+                                )
+                        return 1
+
+                    remaining_seconds = REFRESH_INTERVAL_SECONDS - (
+                        time.monotonic() - cycle_started
+                    )
+                    if remaining_seconds > 0:
+                        time.sleep(remaining_seconds)
+            finally:
+                browser.close()
 
     except KeyboardInterrupt:
-        print("\nCtrl+C received. Closing Chrome safely...")
+        print("\nCtrl+C received. Closing the browser safely...")
         return 0
-    except (WebDriverException, OSError, RuntimeError) as error:
+    except (PlaywrightError, OSError, RuntimeError) as error:
         print(f"Could not start or continue monitoring: {error}")
         return 1
 

@@ -1,13 +1,14 @@
 # BookMyShow Dolby Cinema monitor
 
 The monitor checks the Allu Cinemas Kokapet Hyderabad booking pages for
-December 14, 17, 18, 19, and 20, 2026. It opens a fresh Chrome session for each
-date, checks the rendered page text for `DOLBY CINEMA` without regard to case,
-then closes that session. When found, it sends a Telegram message containing
-the date and URL. It retries unmatched dates every minute and exits after all
-five dates have matched and their Telegram messages have been sent. If
-BookMyShow returns an access-block page, the monitor reports that the page could
-not be verified rather than treating it as a genuine zero match.
+December 14, 17, 18, 19, and 20, 2026. It opens an isolated Playwright browser
+context for each date and checks rendered page text for `DOLBY CINEMA`
+case-insensitively, allowing whitespace differences. When found, it sends a
+Telegram message containing the date and URL. It retries unmatched dates every
+minute and exits after all five dates have matched and their Telegram messages
+have been sent. If BookMyShow returns an access-block page, the monitor reports
+that the page could not be verified rather than treating it as a genuine zero
+match.
 
 ## Run locally on Windows
 
@@ -40,9 +41,8 @@ Jenkinsfile and activate its one-minute schedule. Each build checks all five
 pages once and exits. Matching dates send a Telegram message on each build.
 
 The pipeline creates a project-local `.venv` and installs pinned dependencies
-from `requirements.txt`. `webdriver-manager` downloads a compatible
-ChromeDriver; the VM agent needs network access to download it. Selenium Grid
-is not required for this single-browser monitor.
+from `requirements.txt`. Playwright drives the installed Chrome directly, so
+ChromeDriver and Selenium Grid are not required.
 
 ## Run in GitHub Actions
 
@@ -55,6 +55,6 @@ Add these repository **Actions secrets** under Settings → Secrets and variable
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_CHAT_ID`
 
-The workflow runs headless on a GitHub-hosted Ubuntu runner. GitHub-hosted jobs
-have a six-hour maximum runtime; if all dates have not matched by then, start
-the workflow again manually.
+The workflow runs headless on a GitHub-hosted Ubuntu runner using its installed
+Chrome. GitHub-hosted jobs have a six-hour maximum runtime; if all dates have
+not matched by then, start the workflow again manually.
